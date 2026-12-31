@@ -1,6 +1,6 @@
-// PokerMigos · cache simples pra abrir rápido (rede primeiro)
-const C = 'pm-v2';
-const F = ['./', './index.html', './app.css?v=2', './app.js?v=2', './qr.js', './manifest.json', './icon-192.png', './icon-512.png'];
+// Amigoons CA$H · cache simples pra abrir rápido (rede primeiro)
+const C = 'pm-v3';
+const F = ['./', './index.html', './app.css?v=3', './app.js?v=3', './qr.js', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
