@@ -73,13 +73,14 @@ function ir(v, cod) {
   document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   $('#voltar').hidden = v !== 'sala'; document.body.classList.toggle('insala', v === 'sala');
   $('#tabbar').hidden = !S || v === 'login';
-  if (v === 'inicio' || v === 'hist') aba = v;
+  if (v === 'inicio' || v === 'hist' || v === 'rank') aba = v;
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.v === aba));
   topo();
   clearInterval(poll); poll = null;
   if (v !== 'sala') { atual = null; history.replaceState(null, '', location.pathname); }
   if (v === 'inicio') carregarHome();
   if (v === 'hist') carregarHist();
+  if (v === 'rank') carregarRank();
   if (v === 'sala') { atual = cod; sala = null; destrav.clear(); $('#v-sala').innerHTML = '<div class="empty" style="margin-top:20px">Abrindo a mesa…</div>'; history.replaceState(null, '', '?sala=' + cod); puxar(true); poll = setInterval(() => !document.hidden && puxar(), 3000); }
   window.scrollTo(0, 0);
 }
@@ -229,6 +230,33 @@ async function carregarHist() {
       ${(h.hits || []).map(x => `<div class="hjack">🎰 Jackpot (${x.tipo === 'royal' ? '100%' : '50%'}): ${esc(x.nome)} ${brl(x.valor)}</div>`).join('')}</button>`;
   }).join('');
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => ir('sala', b.dataset.c));
+}
+
+/* ---------- ranking ---------- */
+let rkPer = 'mes', rkVolta = 0;
+const PER = {semana: 'Semana', mes: 'Mês', ano: 'Ano'};
+document.querySelectorAll('#rk-per button').forEach(b => b.onclick = () => {
+  rkPer = b.dataset.p; rkVolta = 0;
+  document.querySelectorAll('#rk-per button').forEach(x => x.classList.toggle('on', x === b)); carregarRank();
+});
+$('#rk-ant').onclick = () => { rkVolta++; carregarRank(); };
+$('#rk-prox').onclick = () => { if (rkVolta > 0) { rkVolta--; carregarRank(); } };
+async function carregarRank() {
+  const el = $('#rank'); el.innerHTML = '<div class="empty">Carregando…</div>';
+  $('#rk-prox').disabled = rkVolta === 0;
+  const r = await call('pm_ranking', {p_periodo: rkPer, p_volta: rkVolta});
+  if (r.erro) return el.innerHTML = `<div class="empty">${ERR[r.erro] || 'Não consegui carregar.'}</div>`;
+  const nomePer = rkVolta === 0 ? {semana: 'Esta semana', mes: 'Este mês', ano: 'Este ano'}[rkPer] : PER[rkPer];
+  $('#rk-lab').innerHTML = rkPer === 'ano' ? `${nomePer} · 20${r.inicio.slice(-2)}` : `${nomePer}<small>${r.inicio} a ${r.fim}</small>`;
+  if (!r.jogadores.length) return el.innerHTML = '<div class="empty">🏆<br>Nenhuma mesa encerrada nesse período.</div>';
+  const MED = ['🥇', '🥈', '🥉'];
+  el.innerHTML = r.jogadores.map((p, i) => `<div class="rkcard ${p.id === r.eu ? 'eu' : ''}">
+      <div class="rktop"><span class="rkpos">${MED[i] || (i + 1) + 'º'}</span><div class="av" style="${avc(p.id)};width:42px;height:42px;font-size:18px">${esc(ini(p.nome))}</div>
+        <div class="nm"><b>${esc(p.nome)}${p.id === r.eu ? ' <small>(você)</small>' : ''}</b><small>${p.partidas} partida${p.partidas > 1 ? 's' : ''}</small></div>
+        <b class="rksaldo num ${cls(p.saldo)}">${sinal(p.saldo)}</b></div>
+      <div class="rkgp"><div><small>Ganhou</small><b class="num pos">+${brl0(p.ganhou)}</b></div><div><small>Perdeu</small><b class="num neg">-${brl0(p.perdeu)}</b></div></div>
+      ${p.jackpots.length ? `<div class="rkjk">${p.jackpots.map(x => `<div>🎰 ${esc(x.data)} · ${JK[x.tipo]} · <b>${brl(x.valor)}</b></div>`).join('')}</div>` : ''}
+    </div>`).join('');
 }
 
 /* ---------- mesa ---------- */
