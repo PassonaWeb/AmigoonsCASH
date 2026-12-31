@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Amigoons CA$H</title>
 <meta name="theme-color" content="#3a2210">
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
 <meta name="description" content="Amigoons CA$H: mesas de poker com buy-in, re-buy, jackpot e acerto automático por Pix.">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,7 +15,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true">
@@ -78,10 +80,7 @@
     <!-- início -->
     <section class="view" id="v-inicio">
       <h2>Bora jogar</h2>
-      <div class="quad">
-        <button class="big hot press" id="b-criar"><em>🃏</em><b>Criar sala</b><span>Torneio ou casual</span></button>
-        <button class="big press" id="b-qr"><em>📷</em><b>Tenho QR</b><span>Aponte a câmera do celular pro QR da sala</span></button>
-      </div>
+      <button class="big hot press wide" id="b-criar"><em>🃏</em><div><b>Criar mesa</b><span>Torneio ou casual</span></div></button>
       <div class="box">
         <b>Entrar com o código</b>
         <div class="joinbox">
@@ -90,7 +89,7 @@
         </div>
         <div class="err" id="e-join" role="alert"></div>
       </div>
-      <div class="jack big-jack" id="h-jack"><small>🎰 Jackpot acumulado</small><b class="num" id="h-jackv">R$ 0,00</b><span>Sai na Quadra (50%) ou no Royal Flush (100%)</span></div>
+      <div class="jack big-jack" id="h-jack"><small>🎰 Jackpot acumulado</small><b class="num" id="h-jackv">R$ 0,00</b><span>A quadra paga 50% do acumulado. O Straight Flush paga 100% do acumulado.</span><p class="regra">(A quadra só vale se o jogador tiver 2 cartas de mesmo número na mão e sair mais duas na mesa. E tem que ir ao Showdown: se não mostrar as cartas, mesmo tendo a quadra, não vale.)</p></div>
       <h2>Mesas rolando</h2>
       <div id="minhas"></div>
     </section>
@@ -116,6 +115,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="qr.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

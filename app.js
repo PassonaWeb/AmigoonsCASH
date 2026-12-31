@@ -13,7 +13,8 @@ const ini = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0])
 const COR = ['#ffc21a,#ff7a1a', '#ffe066,#ffb01a', '#ff9d2e,#ff5a1a', '#ffd27a,#ff8a3d', '#fff0a6,#ffc21a', '#ffb36b,#e8590c'];
 const avc = id => `background:linear-gradient(135deg,${COR[Math.abs(id) % COR.length]})`;
 const PIX = {celular: 'Celular', cpf: 'CPF', email: 'E-mail', aleatoria: 'Chave aleatória', cnpj: 'CNPJ'};
-const JK = {quadra: 'Quadra (50%)', royal: 'Royal Flush (100%)'};
+const JK = {quadra: 'Quadra (50%)', royal: 'Straight Flush (100%)'};
+const REGRA = '(A quadra só vale se o jogador tiver 2 cartas de mesmo número na mão e sair mais duas na mesa. E tem que ir ao Showdown: se não mostrar as cartas, mesmo tendo a quadra, não vale.)';
 const ERR = {
   nome: 'Coloque um nome com pelo menos 2 letras.', whats: 'Confira o WhatsApp (DDD + número).', pix: 'Confira a chave Pix.',
   pin: 'O PIN precisa ter de 4 a 6 números.', existe: 'Esse WhatsApp já tem conta. Toque em "Já tenho conta".',
@@ -24,7 +25,7 @@ const ERR = {
   faltam: 'Falta lançar quanto alguém saiu.', posicoes: 'Marque pelo menos quem ficou em 1º.', premios: 'Os prêmios têm que somar 100%.', poucos: 'Precisa de pelo menos 2 jogadores.',
   solo: 'Essa mesa é só do líder.', contato: 'Não achei essa pessoa.', muitos: 'Você já tem muitos convidados salvos.',
   semrebuy: 'Esse jogador não tem re-buy pra desfazer.', vazio: 'O jackpot está zerado.', temjack: 'Esse jogador ganhou jackpot nessa mesa. Desfaça o jackpot antes.',
-  dono: 'Só o dono do app pode definir adms.', dados: 'Confira os dados.', rede: 'Sem conexão. Tente de novo.'
+  dono: 'Só o dono do app pode definir adms.', pinatual: 'O PIN atual não confere.', dados: 'Confira os dados.', rede: 'Sem conexão. Tente de novo.'
 };
 
 let S = JSON.parse(localStorage.getItem('pm') || 'null'); // {token, eu}
@@ -125,11 +126,22 @@ $('#eu').onclick = () => {
     <label class="lb" for="p-chave">Chave Pix</label><input class="field" id="p-chave" maxlength="80" value="${esc(e.pix_chave)}">
     <button class="btn big1 press" id="p-ok">Salvar</button>
     <div class="err" id="p-err"></div>
+    <div class="box"><b>🔒 Trocar PIN</b>
+      <label class="lb" for="p-pa">PIN atual</label><input class="field" id="p-pa" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••">
+      <label class="lb" for="p-pn">PIN novo (4 a 6 números)</label><input class="field" id="p-pn" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="••••">
+      <button class="btn alt press" id="p-pin" style="width:100%;margin-top:12px">Trocar PIN</button><div class="err" id="p-perr"></div></div>
     <button class="btn ghost press" id="p-sair" style="width:100%;margin-top:4px">Sair da conta</button>`);
   $('#p-ok').onclick = async () => {
     const r = await call('pm_editar', {p_nome: $('#p-nome').value, p_pix_tipo: $('#p-tipo').value, p_pix_chave: $('#p-chave').value});
     if (r.erro) return $('#p-err').textContent = ERR[r.erro] || 'Deu erro.';
     S.eu = {...S.eu, ...r.eu}; salvar(); fechar(); toast('Perfil salvo!'); topo();
+  };
+  $('#p-pin').onclick = async () => {
+    const b = $('#p-pin'); b.disabled = true; $('#p-perr').textContent = '';
+    const r = await call('pm_trocar_pin', {p_atual: $('#p-pa').value, p_novo: $('#p-pn').value});
+    b.disabled = false;
+    if (r.erro) return $('#p-perr').textContent = ERR[r.erro] || 'Deu erro.';
+    $('#p-pa').value = ''; $('#p-pn').value = ''; toast('PIN trocado! 🔒');
   };
   $('#p-sair').onclick = async () => { if (await confirmar('Sair da conta?', 'Pra voltar, é só entrar com o WhatsApp e o PIN.', 'Sair')) { S = null; salvar(); ir('login'); } };
 };
@@ -170,7 +182,6 @@ async function carregarHome() {
       <small>${s.jogadores} jogadores · pote ${brl0(s.pote)}</small><span class="chip ab">Rolando</span> ${s.tipo === 'torneio' ? '<span class="chip tor">Torneio</span>' : ''}</div><span class="go">›</span></button>`).join('');
   el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => ir('sala', b.dataset.c));
 }
-$('#b-qr').onclick = () => toast('Abra a câmera do celular e aponte pro QR da mesa 📷');
 $('#j-cod').oninput = e => e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 $('#j-cod').onkeydown = e => { if (e.key === 'Enter') $('#b-join').click(); };
 $('#b-join').onclick = () => { const c = $('#j-cod').value.trim(); if (c.length < 5) return $('#e-join').textContent = 'O código tem 5 letras/números.'; entrarSala(c); };
@@ -189,8 +200,8 @@ $('#b-criar').onclick = () => {
     <label class="lb">Tipo</label>
     <div class="seg" id="s-tipo"><button class="press on" data-t="casual"><b>🃏 Casual</b><small>Cada um sai com o que tiver de ficha</small></button>
       <button class="press" data-t="torneio"><b>🏆 Torneio</b><small>O pote vai pros colocados</small></button></div>
-    <div class="two"><div><label class="lb" for="s-buy">Buy-in (R$)</label><input class="field num" id="s-buy" inputmode="decimal" value="50"></div>
-      <div><label class="lb" for="s-reb">Re-buy (R$)</label><input class="field num" id="s-reb" inputmode="decimal" value="50"></div></div>
+    <div class="two"><div><label class="lb" for="s-buy">Buy-in (R$)</label><input class="field num" id="s-buy" inputmode="decimal" value="30"></div>
+      <div><label class="lb" for="s-reb">Re-buy (R$)</label><input class="field num" id="s-reb" inputmode="decimal" value="30"></div></div>
     <div class="hint">Na mesa também dá pra lançar re-buy com outro valor, pra quem quer jogar só as últimas mãos.</div>
     <button class="btn big1 press" id="s-ok">Criar mesa</button><div class="err" id="s-err"></div>`);
   const di = $('#s-data');
@@ -242,7 +253,8 @@ async function acao(fn, b) {
   return r;
 }
 function qrSvg(t) {
-  try { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({cellSize: 4, margin: 0, scalable: true}).replace(/fill="black"/g, 'fill="#3a1c06"'); }
+  try { const q = qrcode(0, 'M'); q.addData(t); q.make(); const svg = q.createSvgTag({cellSize: 4, margin: 2, scalable: true}).replace(/fill="black"/g, 'fill="#000000"').replace(/fill="white"/g, 'fill="#ffffff"');
+    return `<img class="qrimg" alt="QR Code da mesa" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}">`; }
   catch (e) { return '<span style="color:#3a1c06;font-weight:800;font-size:13px">QR indisponível</span>'; }
 }
 function estado(s) {
@@ -275,7 +287,7 @@ function desenhar() {
     }
     // jackpot
     h += `<div class="jack"><small>🎰 Jackpot</small><b class="num">${brl(s.jackpot)}</b>
-      <div class="jbtns"><button class="btn press" data-jk="quadra">Quadra (50%)</button><button class="btn yel press" data-jk="royal">Royal Flush (100%)</button></div>
+      <div class="jbtns"><button class="btn press" data-jk="quadra">Quadra (50%)</button><button class="btn yel press" data-jk="royal">Straight Flush (100%)</button></div><p class="regra">${REGRA}</p>
       ${s.hits.length ? `<div class="jhits">${s.hits.map(x => `<div class="jhit"><span>🎉 ${esc(x.nome)} · ${JK[x.tipo]}</span><b class="num">${brl(x.valor)}</b>${P ? `<button class="undo press" data-undo="${x.id}" aria-label="Desfazer">↩</button>` : ''}</div>`).join('')}</div>` : ''}</div>`;
     h += `<h2>Na mesa</h2>`;
     if (!s.jogadores.length) h += '<div class="empty">Ninguém na mesa ainda.</div>';
@@ -384,7 +396,7 @@ function ligar(s, P) {
     const tipo = b.dataset.jk;
     if (Number(s.jackpot) <= 0) return toast(ERR.vazio);
     const valor = tipo === 'royal' ? Number(s.jackpot) : Math.round(Number(s.jackpot) / 2 * 100) / 100;
-    abrir(`<h3>${tipo === 'royal' ? '👑 Royal Flush!' : '🔥 Quadra!'}</h3><p class="sec">Quem tirou? Leva <b>${brl(valor)}</b> (${tipo === 'royal' ? 'o jackpot inteiro' : 'metade do jackpot'}).</p>
+    abrir(`<h3>${tipo === 'royal' ? '🌈 Straight Flush!' : '🔥 Quadra!'}</h3><p class="sec">Quem tirou? Leva <b>${brl(valor)}</b> (${tipo === 'royal' ? 'o jackpot inteiro' : 'metade do jackpot'}).</p>${tipo === 'quadra' ? `<p class="regra" style="margin-top:0">${REGRA}</p>` : '<p class="regra" style="margin-top:0">(Tem que ir ao Showdown e mostrar as cartas.)</p>'}
       <div>${s.jogadores.map(j => `<button class="row press" data-w="${j.id}"><div class="av" style="${avc(j.id)};width:40px;height:40px;font-size:17px">${esc(ini(j.nome))}</div><div class="nm"><b>${esc(j.nome)}</b></div><span class="btn sm yel">Foi ele</span></button>`).join('')}</div>`);
     $('#sheetIn').querySelectorAll('[data-w]').forEach(w => w.onclick = async () => {
       const id = Number(w.dataset.w), nome = s.jogadores.find(x => x.id === id).nome;
